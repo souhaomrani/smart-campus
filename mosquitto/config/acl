@@ -1,0 +1,14 @@
+# Contrôle d'accès MQTT : chaque compte n'a que les droits dont il a besoin.
+
+# Le rejeu (les « capteurs ») publie uniquement des mesures d'énergie.
+user capteur
+topic write campus/+/energie/+
+
+# Node-RED lit les mesures et publie les alertes.
+user nodered
+topic read campus/+/energie/+
+topic write campus/alertes/#
+
+# Compte de supervision en lecture seule (démonstration, outils d'exploitation).
+user superviseur
+topic read campus/#

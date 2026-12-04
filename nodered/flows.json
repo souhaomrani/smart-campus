@@ -1,0 +1,336 @@
+[
+    {
+        "id": "f1a0c0de00000001",
+        "type": "tab",
+        "label": "Smart Campus — énergie",
+        "disabled": false,
+        "info": "Acquisition MQTT (TLS) → décodage/validation → détection d'anomalies → InfluxDB + alertes.\nCode source lisible : voir README."
+    },
+    {
+        "id": "c0000000000001",
+        "type": "comment",
+        "z": "f1a0c0de00000001",
+        "name": "1. Chargement des seuils (nodered/seuils.json, versionné)",
+        "info": "",
+        "x": 250,
+        "y": 40,
+        "wires": []
+    },
+    {
+        "id": "i0000000000001",
+        "type": "inject",
+        "z": "f1a0c0de00000001",
+        "name": "au démarrage",
+        "props": [],
+        "repeat": "",
+        "crontab": "",
+        "once": true,
+        "onceDelay": "0.5",
+        "topic": "",
+        "x": 140,
+        "y": 80,
+        "wires": [
+            [
+                "r0000000000001"
+            ]
+        ]
+    },
+    {
+        "id": "r0000000000001",
+        "type": "file in",
+        "z": "f1a0c0de00000001",
+        "name": "lire seuils.json",
+        "filename": "/data/seuils.json",
+        "filenameType": "str",
+        "format": "utf8",
+        "chunk": false,
+        "sendError": false,
+        "encoding": "utf8",
+        "allProps": false,
+        "x": 330,
+        "y": 80,
+        "wires": [
+            [
+                "j0000000000001"
+            ]
+        ]
+    },
+    {
+        "id": "j0000000000001",
+        "type": "json",
+        "z": "f1a0c0de00000001",
+        "name": "",
+        "property": "payload",
+        "action": "obj",
+        "pretty": false,
+        "x": 490,
+        "y": 80,
+        "wires": [
+            [
+                "f0000000000001"
+            ]
+        ]
+    },
+    {
+        "id": "f0000000000001",
+        "type": "function",
+        "z": "f1a0c0de00000001",
+        "name": "mémoriser les seuils",
+        "func": "// Mémorise les seuils (nodered/seuils.json) dans le contexte du flux.\nflow.set(\"seuils\", msg.payload);\nnode.status({fill: \"green\", shape: \"dot\", text: Object.keys(msg.payload.seuils_depassement_w || {}).length + \" seuils chargés\"});\nreturn null;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 670,
+        "y": 80,
+        "wires": [
+            []
+        ]
+    },
+    {
+        "id": "c0000000000002",
+        "type": "comment",
+        "z": "f1a0c0de00000001",
+        "name": "2. Acquisition → traitement → stockage / alertes",
+        "info": "",
+        "x": 230,
+        "y": 160,
+        "wires": []
+    },
+    {
+        "id": "m0000000000001",
+        "type": "mqtt in",
+        "z": "f1a0c0de00000001",
+        "name": "campus/+/energie/+",
+        "topic": "campus/+/energie/+",
+        "qos": "1",
+        "datatype": "utf8",
+        "broker": "b0000000000000mq",
+        "nl": false,
+        "rap": true,
+        "rh": 0,
+        "inputs": 0,
+        "x": 150,
+        "y": 240,
+        "wires": [
+            [
+                "f0000000000002"
+            ]
+        ]
+    },
+    {
+        "id": "f0000000000002",
+        "type": "function",
+        "z": "f1a0c0de00000001",
+        "name": "décoder, valider, détecter",
+        "func": "// Décodage, validation et détection d'anomalies — Cas A (énergie).\n// Sorties : 1 = lignes InfluxDB (line protocol), 2 = alertes (MQTT + journal), 3 = messages rejetés.\n//\n// Horloge de référence : l'HORODATAGE DES MESURES (horloge des données), pas l'horloge de la machine.\n// Le rejeu accélère le temps (×600) : 30 min de données passent en 3 s. Une absence est donc\n// mesurée en comparant la dernière mesure d'un compteur à la mesure la plus récente reçue\n// de l'ensemble des compteurs.\n\nconst DEFAUTS = {silence_min: 30, borne_min_w: 0, borne_max_w: 50000, seuils_depassement_w: {}, capteurs: {}};\nconst seuils = Object.assign({}, DEFAUTS, flow.get(\"seuils\") || {});\nconst SEUIL_DEFAUT = 8000; // utilisé seulement pour un compteur absent de seuils.json\n\nfunction echapperTag(v) { return String(v).replace(/[ ,=]/g, \"\\\\$&\"); }\nfunction echapperChaine(v) { return String(v).replace(/[\\\\\"]/g, \"\\\\$&\"); }\nfunction iso(s) { return new Date(s * 1000).toISOString().replace(\".000Z\", \"Z\"); }\n\n// ---------- 1. Décodage ----------\nlet m;\ntry {\n    m = typeof msg.payload === \"string\" ? JSON.parse(msg.payload) : msg.payload;\n} catch (e) {\n    return [null, null, {payload: {raison: \"JSON invalide\", brut: String(msg.payload), sujet: msg.topic}}];\n}\nconst champs = [\"horodatage\", \"capteur\", \"batiment\", \"puissance_w\"];\nconst manquants = champs.filter(c => m === null || typeof m !== \"object\" || m[c] === undefined);\nif (manquants.length) {\n    return [null, null, {payload: {raison: \"champs manquants : \" + manquants.join(\", \"), brut: m, sujet: msg.topic}}];\n}\nconst t = Date.parse(m.horodatage);\nconst p = Number(m.puissance_w);\nif (!/^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d:\\d\\dZ$/.test(m.horodatage) || isNaN(t) || typeof m.puissance_w !== \"number\" || !isFinite(p)) {\n    return [null, null, {payload: {raison: \"horodatage ou puissance mal formés\", brut: m, sujet: msg.topic}}];\n}\n// Cohérence sujet / contenu : campus/<batiment>/energie/<capteur>\nconst attendu = \"campus/\" + String(m.batiment).toLowerCase() + \"/energie/\" + m.capteur;\nif (msg.topic && msg.topic !== attendu) {\n    return [null, null, {payload: {raison: \"sujet incohérent (attendu \" + attendu + \")\", brut: m, sujet: msg.topic}}];\n}\nconst ts = Math.floor(t / 1000);\n\n// ---------- 2. État de détection ----------\nlet etat = flow.get(\"etat_detection\");\n// Un horodatage très antérieur à l'horloge = nouveau rejeu : on repart d'un état vierge.\nif (!etat || ts < etat.horloge - 2 * 3600) {\n    etat = {horloge: ts, capteurs: {}};\n    for (const [c, b] of Object.entries(seuils.capteurs || {})) {\n        etat.capteurs[c] = {batiment: b, dernier: ts, muet: false, depasse: false, impossible: false};\n    }\n}\nif (!etat.capteurs[m.capteur]) {\n    etat.capteurs[m.capteur] = {batiment: m.batiment, dernier: ts, muet: false, depasse: false, impossible: false};\n}\netat.horloge = Math.max(etat.horloge, ts);\nconst cap = etat.capteurs[m.capteur];\n\nconst lignes = [];\nconst alertes = [];\nfunction alerte(type, capteur, batiment, instant, message, valeur) {\n    const a = {type, capteur, batiment, horodatage: iso(instant), message, valeur};\n    alertes.push({topic: \"campus/alertes/\" + type + \"/\" + capteur, payload: a});\n    lignes.push(\"alertes,type=\" + echapperTag(type) + \",capteur=\" + echapperTag(capteur) + \",batiment=\" + echapperTag(batiment) +\n        \" message=\\\"\" + echapperChaine(message) + \"\\\",valeur=\" + Number(valeur) + \" \" + instant);\n}\n\n// Retour d'un compteur muet : fin de la situation (journalisée, pas de nouvelle alerte).\nif (cap.muet) {\n    cap.muet = false;\n    node.log(\"Fin d'absence : \" + m.capteur + \" de nouveau actif à \" + m.horodatage);\n}\ncap.dernier = Math.max(cap.dernier, ts);\n\n// ---------- 3. Valeur impossible ----------\nif (p < seuils.borne_min_w || p > seuils.borne_max_w) {\n    if (!cap.impossible) {\n        alerte(\"valeur_impossible\", m.capteur, m.batiment, ts,\n            \"Valeur impossible : \" + p + \" W (plage admise \" + seuils.borne_min_w + \" à \" + seuils.borne_max_w + \" W)\", p);\n    }\n    cap.impossible = true;\n    // la mesure n'est PAS enregistrée dans les mesures : elle fausserait les graphiques\n} else {\n    cap.impossible = false;\n    lignes.push(\"energie,capteur=\" + echapperTag(m.capteur) + \",batiment=\" + echapperTag(m.batiment) + \" puissance_w=\" + p + \" \" + ts);\n\n    // ---------- 4. Dépassement (une alerte par épisode) ----------\n    const seuil = (seuils.seuils_depassement_w || {})[m.capteur] ?? SEUIL_DEFAUT;\n    if (p > seuil && !cap.depasse) {\n        cap.depasse = true;\n        alerte(\"depassement\", m.capteur, m.batiment, ts, \"Dépassement : \" + p + \" W > seuil \" + seuil + \" W\", p);\n    } else if (p <= seuil && cap.depasse) {\n        cap.depasse = false;\n        node.log(\"Fin de dépassement : \" + m.capteur + \" à \" + m.horodatage);\n    }\n}\n\n// ---------- 5. Absence prolongée (tous les compteurs, horloge des données) ----------\nconst limite = seuils.silence_min * 60;\nfor (const [c, s] of Object.entries(etat.capteurs)) {\n    const ecart = etat.horloge - s.dernier;\n    if (!s.muet && ecart > limite) {\n        s.muet = true;\n        alerte(\"silence\", c, s.batiment, etat.horloge,\n            \"Aucune mesure depuis \" + iso(s.dernier) + \" (\" + Math.round(ecart / 60) + \" min > \" + seuils.silence_min + \" min)\",\n            Math.round(ecart / 60));\n    }\n}\n\nflow.set(\"etat_detection\", etat);\nnode.status({fill: alertes.length ? \"red\" : \"green\", shape: \"dot\", text: iso(etat.horloge) + \" — \" + m.capteur});\nreturn [{payload: lignes.join(\"\\n\")}, alertes.length ? alertes : null, null];\n",
+        "outputs": 3,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 400,
+        "y": 240,
+        "wires": [
+            [
+                "f0000000000003"
+            ],
+            [
+                "o0000000000001",
+                "d0000000000001"
+            ],
+            [
+                "d0000000000002"
+            ]
+        ],
+        "outputLabels": [
+            "lignes InfluxDB",
+            "alertes",
+            "messages rejetés"
+        ]
+    },
+    {
+        "id": "f0000000000003",
+        "type": "function",
+        "z": "f1a0c0de00000001",
+        "name": "requête InfluxDB",
+        "func": "// Prépare la requête d'écriture vers l'API InfluxDB v2 (le jeton vient de l'environnement).\nif (!msg.payload) return null;\nmsg.method = \"POST\";\nmsg.url = \"http://influxdb:8086/api/v2/write?org=\" + encodeURIComponent(env.get(\"INFLUX_ORG\")) +\n    \"&bucket=\" + encodeURIComponent(env.get(\"INFLUX_BUCKET\")) + \"&precision=s\";\nmsg.headers = {\n    \"Authorization\": \"Token \" + env.get(\"INFLUX_TOKEN\"),\n    \"Content-Type\": \"text/plain; charset=utf-8\"\n};\nreturn msg;\n",
+        "outputs": 1,
+        "timeout": 0,
+        "noerr": 0,
+        "initialize": "",
+        "finalize": "",
+        "libs": [],
+        "x": 650,
+        "y": 200,
+        "wires": [
+            [
+                "h0000000000001"
+            ]
+        ]
+    },
+    {
+        "id": "h0000000000001",
+        "type": "http request",
+        "z": "f1a0c0de00000001",
+        "name": "écrire dans InfluxDB",
+        "method": "use",
+        "ret": "txt",
+        "paytoqs": "ignore",
+        "url": "",
+        "tls": "",
+        "persist": false,
+        "proxy": "",
+        "insecureHTTPParser": false,
+        "authType": "",
+        "senderr": false,
+        "headers": [],
+        "x": 860,
+        "y": 200,
+        "wires": [
+            [
+                "s0000000000001"
+            ]
+        ]
+    },
+    {
+        "id": "s0000000000001",
+        "type": "switch",
+        "z": "f1a0c0de00000001",
+        "name": "code ≠ 204 ?",
+        "property": "statusCode",
+        "propertyType": "msg",
+        "rules": [
+            {
+                "t": "neq",
+                "v": "204",
+                "vt": "num"
+            }
+        ],
+        "checkall": "true",
+        "repair": false,
+        "outputs": 1,
+        "x": 1050,
+        "y": 200,
+        "wires": [
+            [
+                "d0000000000003"
+            ]
+        ]
+    },
+    {
+        "id": "d0000000000003",
+        "type": "debug",
+        "z": "f1a0c0de00000001",
+        "name": "Erreur InfluxDB",
+        "active": true,
+        "tosidebar": true,
+        "console": true,
+        "tostatus": false,
+        "complete": "true",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 1230,
+        "y": 200,
+        "wires": []
+    },
+    {
+        "id": "o0000000000001",
+        "type": "mqtt out",
+        "z": "f1a0c0de00000001",
+        "name": "publier campus/alertes/…",
+        "topic": "",
+        "qos": "1",
+        "retain": "false",
+        "respTopic": "",
+        "contentType": "",
+        "userProps": "",
+        "correl": "",
+        "expiry": "",
+        "broker": "b0000000000000mq",
+        "x": 690,
+        "y": 260,
+        "wires": []
+    },
+    {
+        "id": "d0000000000001",
+        "type": "debug",
+        "z": "f1a0c0de00000001",
+        "name": "ALERTE",
+        "active": true,
+        "tosidebar": true,
+        "console": true,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 640,
+        "y": 300,
+        "wires": []
+    },
+    {
+        "id": "d0000000000002",
+        "type": "debug",
+        "z": "f1a0c0de00000001",
+        "name": "Message rejeté",
+        "active": true,
+        "tosidebar": true,
+        "console": true,
+        "tostatus": false,
+        "complete": "payload",
+        "targetType": "msg",
+        "statusVal": "",
+        "statusType": "auto",
+        "x": 650,
+        "y": 340,
+        "wires": []
+    },
+    {
+        "id": "b0000000000000mq",
+        "type": "mqtt-broker",
+        "name": "Mosquitto (TLS 8883)",
+        "broker": "mosquitto",
+        "port": "8883",
+        "tls": "t0000000000000tl",
+        "clientid": "nodered",
+        "autoConnect": true,
+        "usetls": true,
+        "protocolVersion": "4",
+        "keepalive": "60",
+        "cleansession": true,
+        "autoUnsubscribe": true,
+        "birthTopic": "",
+        "birthQos": "0",
+        "birthPayload": "",
+        "birthMsg": {},
+        "closeTopic": "",
+        "closeQos": "0",
+        "closePayload": "",
+        "closeMsg": {},
+        "willTopic": "",
+        "willQos": "0",
+        "willPayload": "",
+        "willMsg": {},
+        "userProps": "",
+        "sessionExpiry": ""
+    },
+    {
+        "id": "t0000000000000tl",
+        "type": "tls-config",
+        "name": "CA Smart Campus",
+        "cert": "",
+        "key": "",
+        "ca": "/certs/ca.crt",
+        "certname": "",
+        "keyname": "",
+        "caname": "",
+        "servername": "mosquitto",
+        "verifyservercert": true,
+        "alpnprotocol": ""
+    }
+]

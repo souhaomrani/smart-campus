@@ -1,0 +1,27 @@
+# --- Secrets : ne jamais versionner ---
+.env
+certs/
+*.key
+*.pem
+mosquitto/config/passwd
+nodered/flows_cred.json
+
+# --- Données générées ---
+donnees/*
+!donnees/.gitkeep
+
+# --- Fichiers créés par Node-RED à l'exécution ---
+nodered/.config.*.json
+nodered/.config.*.json.backup
+nodered/.flows*.backup
+nodered/.flows_cred.json.backup
+nodered/package.json
+nodered/package-lock.json
+nodered/node_modules/
+nodered/lib/
+nodered/context/
+
+# --- Divers ---
+__pycache__/
+*.pyc
+.DS_Store

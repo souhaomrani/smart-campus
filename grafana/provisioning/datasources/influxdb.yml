@@ -1,0 +1,17 @@
+# Source de données provisionnée (versionnée) : le jeton vient de l'environnement, pas du dépôt.
+apiVersion: 1
+datasources:
+  - name: InfluxDB
+    uid: influxdb-campus
+    type: influxdb
+    access: proxy
+    url: http://influxdb:8086
+    isDefault: true
+    editable: false
+    jsonData:
+      version: Flux
+      organization: $INFLUX_ORG
+      defaultBucket: $INFLUX_BUCKET
+      tlsSkipVerify: false
+    secureJsonData:
+      token: $INFLUX_TOKEN

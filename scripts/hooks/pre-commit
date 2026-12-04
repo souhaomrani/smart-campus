@@ -1,0 +1,16 @@
+#!/bin/sh
+# Refuse un commit qui contient un fichier secret ou une valeur présente dans .env.
+interdits='(^|/)\.env$|\.key$|\.pem$|(^|/)passwd$|flows_cred\.json$|^certs/'
+fichiers=$(git diff --cached --name-only --diff-filter=ACM)
+if echo "$fichiers" | grep -E "$interdits"; then
+    echo "✗ commit refusé : fichier secret ajouté (voir ci-dessus)"; exit 1
+fi
+if [ -f .env ]; then
+    for v in $(grep -E '^[A-Z_]*(PASSWORD|TOKEN)=' .env | cut -d= -f2-); do
+        [ -n "$v" ] || continue
+        if git diff --cached -U0 | grep -qF -- "$v"; then
+            echo "✗ commit refusé : un mot de passe ou jeton de .env apparaît dans les modifications"; exit 1
+        fi
+    done
+fi
+exit 0

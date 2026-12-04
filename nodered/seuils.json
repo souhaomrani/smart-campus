@@ -1,0 +1,17 @@
+{
+  "_source": "généré par scripts/analyse_seuils.py à partir de donnees/donnees.csv (graine d exemple 42 : à regénérer avec VOTRE graine)",
+  "intervalle_min": 5.0,
+  "silence_min": 30.0,
+  "borne_min_w": 0.0,
+  "borne_max_w": 50000.0,
+  "seuils_depassement_w": {
+    "cpt-b1-01": 5470,
+    "cpt-b1-02": 5658,
+    "cpt-b2-01": 6389
+  },
+  "capteurs": {
+    "cpt-b1-01": "B1",
+    "cpt-b1-02": "B1",
+    "cpt-b2-01": "B2"
+  }
+}
