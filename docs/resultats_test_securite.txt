@@ -1,0 +1,40 @@
+== 1. Chiffrement et authentification du broker ==
+       → Error: Connection refused
+  [OK] port 1883 (MQTT en clair) fermé
+       → Connection error: Connection Refused: not authorised.
+  [OK] connexion TLS anonyme refusée
+       → Connection error: Connection Refused: not authorised.
+  [OK] mauvais mot de passe refusé
+       → Error: Protocol error
+  [OK] client qui ne fait pas confiance à notre CA : certificat rejeté
+       → Unable to connect (A TLS error occurred.).
+  [OK] nom d'hôte absent du certificat refusé (vérification du nom)
+
+== 2. Contrôle d'accès par sujet (ACL) ==
+  [OK] nodered peut publier sur campus/alertes/#
+Timed out
+  [OK] capteur NE peut PAS publier de fausse alerte (message non distribué)
+Timed out
+  [OK] superviseur (lecture seule) NE peut PAS injecter de mesure
+
+== 3. Isolation des réseaux Docker ==
+       → wget: bad address 'influxdb:8086'
+  [OK] le broker ne voit pas InfluxDB (réseaux iot / data séparés)
+       → wget: bad address 'mosquitto:8883'
+  [OK] Grafana ne voit pas le broker
+       → curl: (7) Failed to connect to 127.0.0.1 port 8086 after 0 ms: Couldn't connect to server
+  [OK] InfluxDB n'est pas exposée sur l'hôte (port 8086)
+       → curl: (6) Could not resolve host: example.com
+  [OK] le réseau data est interne : InfluxDB n'a pas accès à Internet
+
+== 4. Accès aux interfaces ==
+       → Grafana sans identifiants : HTTP 401
+  [OK] Grafana refuse l'accès anonyme
+       → Node-RED /flows sans jeton : HTTP 401
+  [OK] l'éditeur Node-RED exige une authentification
+
+== 5. Secrets hors du dépôt ==
+  [OK] aucun fichier secret suivi par Git 
+  [OK] aucun mot de passe de .env dans l'historique Git
+
+Résultat : 16 OK, 0 KO

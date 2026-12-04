@@ -1,0 +1,31 @@
+== Services ==
+SERVICE     IMAGE                      STATUS                  PORTS
+grafana     grafana/grafana:11.4.0     Up 22 minutes           127.0.0.1:3000->3000/tcp
+influxdb    influxdb:2.7.11            Up 12 hours (healthy)   8086/tcp
+mosquitto   eclipse-mosquitto:2.0.18   Up 12 hours             1883/tcp, 0.0.0.0:8883->8883/tcp, [::]:8883->8883/tcp
+nodered     nodered/node-red:4.0.9     Up 12 hours (healthy)   127.0.0.1:1880->1880/tcp
+
+== Communications entre services ==
+  [OK] Node-RED → InfluxDB (réseau data)
+  [OK] Node-RED → Mosquitto (TLS, compte nodered)
+  [OK] Grafana → InfluxDB (santé de la source de données)
+
+== Données (E3) ==
+  ,,0,417,cpt-b1-01
+  ,,1,418,cpt-b1-02
+  ,,2,392,cpt-b2-01
+  [OK] au moins deux compteurs présents dans la base
+
+== Alertes (E4) ==
+  ,result,table,_time,_value,capteur,type
+  ,,0,2026-12-03T19:22:00Z,Valeur impossible : -500 W (plage admise 0 à 50000 W),cpt-b1-01,valeur_impossible
+  ,,0,2026-12-04T06:12:00Z,Valeur impossible : -500 W (plage admise 0 à 50000 W),cpt-b1-01,valeur_impossible
+  ,,0,2026-12-03T18:37:00Z,Dépassement : 8849.1 W > seuil 5658 W,cpt-b1-02,depassement
+  ,,0,2026-12-04T05:27:00Z,Dépassement : 8849.1 W > seuil 5658 W,cpt-b1-02,depassement
+  ,,0,2026-12-04T02:52:00Z,Aucune mesure depuis 2026-12-04T02:17:00Z (35 min > 30 min),cpt-b2-01,silence
+  ,,0,2026-12-04T13:42:00Z,Aucune mesure depuis 2026-12-04T13:07:00Z (35 min > 30 min),cpt-b2-01,silence
+  [OK] une alerte « silence » enregistrée
+  [OK] une alerte « depassement » enregistrée
+  [OK] une alerte « valeur_impossible » enregistrée
+
+Résultat : 7 OK, 0 KO
