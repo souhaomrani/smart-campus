@@ -252,7 +252,7 @@
             "lineWidth": 2,
             "fillOpacity": 8,
             "showPoints": "never",
-            "spanNulls": false, "insertNulls": 600000, "insertNulls": 600000
+            "spanNulls": false, "insertNulls": 1800000, "insertNulls": 1800000
           }
         },
         "overrides": []
@@ -300,7 +300,7 @@
             "lineWidth": 2,
             "fillOpacity": 8,
             "showPoints": "never",
-            "spanNulls": false, "insertNulls": 600000, "insertNulls": 600000
+            "spanNulls": false, "insertNulls": 1800000, "insertNulls": 1800000
           }
         },
         "overrides": []
