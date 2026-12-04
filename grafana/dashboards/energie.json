@@ -252,7 +252,7 @@
             "lineWidth": 2,
             "fillOpacity": 8,
             "showPoints": "never",
-            "spanNulls": false
+            "spanNulls": false, "insertNulls": 600000, "insertNulls": 600000
           }
         },
         "overrides": []
@@ -300,7 +300,7 @@
             "lineWidth": 2,
             "fillOpacity": 8,
             "showPoints": "never",
-            "spanNulls": false
+            "spanNulls": false, "insertNulls": 600000, "insertNulls": 600000
           }
         },
         "overrides": []
@@ -342,7 +342,7 @@
       ],
       "fieldConfig": {
         "defaults": {
-          "unit": "kwatth",
+          "unit": "kwatth", "min": 0,
           "decimals": 1,
           "displayName": "${__field.labels.capteur}",
           "color": {
