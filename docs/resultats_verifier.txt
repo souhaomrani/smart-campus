@@ -1,9 +1,9 @@
 == Services ==
-SERVICE     IMAGE                      STATUS                  PORTS
-grafana     grafana/grafana:11.4.0     Up 22 minutes           127.0.0.1:3000->3000/tcp
-influxdb    influxdb:2.7.11            Up 12 hours (healthy)   8086/tcp
-mosquitto   eclipse-mosquitto:2.0.18   Up 12 hours             1883/tcp, 0.0.0.0:8883->8883/tcp, [::]:8883->8883/tcp
-nodered     nodered/node-red:4.0.9     Up 12 hours (healthy)   127.0.0.1:1880->1880/tcp
+SERVICE     IMAGE                      STATUS                   PORTS
+grafana     grafana/grafana:11.4.0     Up 4 minutes             127.0.0.1:3000->3000/tcp
+influxdb    influxdb:2.7.11            Up 4 minutes (healthy)   8086/tcp
+mosquitto   eclipse-mosquitto:2.0.18   Up 4 minutes             1883/tcp, 0.0.0.0:8883->8883/tcp, [::]:8883->8883/tcp
+nodered     nodered/node-red:4.0.9     Up 4 minutes (healthy)   127.0.0.1:1880->1880/tcp
 
 == Communications entre services ==
   [OK] Node-RED → InfluxDB (réseau data)
@@ -11,19 +11,16 @@ nodered     nodered/node-red:4.0.9     Up 12 hours (healthy)   127.0.0.1:1880->1
   [OK] Grafana → InfluxDB (santé de la source de données)
 
 == Données (E3) ==
-  ,,0,417,cpt-b1-01
-  ,,1,418,cpt-b1-02
-  ,,2,392,cpt-b2-01
+  ,,0,288,cpt-b1-01
+  ,,1,287,cpt-b1-02
+  ,,2,266,cpt-b2-01
   [OK] au moins deux compteurs présents dans la base
 
 == Alertes (E4) ==
   ,result,table,_time,_value,capteur,type
-  ,,0,2026-12-03T19:22:00Z,Valeur impossible : -500 W (plage admise 0 à 50000 W),cpt-b1-01,valeur_impossible
-  ,,0,2026-12-04T06:12:00Z,Valeur impossible : -500 W (plage admise 0 à 50000 W),cpt-b1-01,valeur_impossible
-  ,,0,2026-12-03T18:37:00Z,Dépassement : 8849.1 W > seuil 5658 W,cpt-b1-02,depassement
-  ,,0,2026-12-04T05:27:00Z,Dépassement : 8849.1 W > seuil 5658 W,cpt-b1-02,depassement
-  ,,0,2026-12-04T02:52:00Z,Aucune mesure depuis 2026-12-04T02:17:00Z (35 min > 30 min),cpt-b2-01,silence
-  ,,0,2026-12-04T13:42:00Z,Aucune mesure depuis 2026-12-04T13:07:00Z (35 min > 30 min),cpt-b2-01,silence
+  ,,0,2026-12-15T04:23:00Z,Dépassement : 8000.6 W > seuil 6085 W,cpt-b1-01,depassement
+  ,,0,2026-12-15T12:08:00Z,Valeur impossible : 99999 W (plage admise 0 à 50000 W),cpt-b1-02,valeur_impossible
+  ,,0,2026-12-15T11:33:00Z,Aucune mesure depuis 2026-12-15T10:58:00Z (35 min > 30 min),cpt-b2-01,silence
   [OK] une alerte « silence » enregistrée
   [OK] une alerte « depassement » enregistrée
   [OK] une alerte « valeur_impossible » enregistrée
