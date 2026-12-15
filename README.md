@@ -4,7 +4,7 @@ M2 RSA — Réseaux : cloud et Internet des objets — Université Paris Cité
 
 **Cas d'usage** : A — Supervision énergétique d'un bâtiment
 **Approfondissement** : D — Sécurité réseau (TLS MQTT, contrôle d'accès, isolation des services)
-**Étudiante** : Souha Omrani (projet réalisé seule)
+**Groupe G9** : Souha Omrani (projet réalisé seule) · **Graine** : 9473
 
 ---
 
@@ -137,18 +137,18 @@ docker compose restart nodered                                               # r
 
 | Seuil | Démarche | Valeur |
 |---|---|---|
-| **Absence** | Intervalle médian entre deux mesures d'un compteur : 5 min. Un ou deux messages perdus ne doivent pas alerter ; on retient 6 intervalles. Le plus long trou observé est de 135 min (cpt-b2-01), soit 27 intervalles : très au-dessus du seuil, donc détecté sans ambiguïté. | 30 min |
+| **Absence** | Intervalle médian entre deux mesures d'un compteur : 5 min. Un ou deux messages perdus ne doivent pas alerter ; on retient 6 intervalles. Le plus long trou observé est de 115 min (cpt-b2-01), soit 23 intervalles : très au-dessus du seuil, donc détecté sans ambiguïté. | 30 min |
 | **Valeur impossible** | Une puissance négative est physiquement impossible. Côté haut, la valeur la plus élevée observée hors anomalie est de quelques kW ; on fixe une borne physique large (50 kW) pour ne pas confondre une vraie surconsommation avec une erreur de capteur. | < 0 W ou > 50 000 W |
-| **Dépassement** | Pour chaque compteur, on trie les valeurs plausibles et on cherche le plus grand saut dans les 10 % les plus hautes. Le fonctionnement normal suit un cycle jour/nuit continu (sauts de quelques dizaines de W) ; une surconsommation forme un groupe séparé par un saut de plusieurs kW. Le seuil est placé au milieu de ce saut. Un seuil **par compteur** est nécessaire : les compteurs n'ont pas le même niveau de consommation. | cpt-b1-01 : 5 470 W<br>cpt-b1-02 : 5 658 W<br>cpt-b2-01 : 6 389 W |
+| **Dépassement** | Pour chaque compteur, on trie les valeurs plausibles et on cherche le plus grand saut dans les 10 % les plus hautes. Le fonctionnement normal suit un cycle jour/nuit continu (sauts de quelques dizaines de W) ; une surconsommation forme un groupe séparé par un saut de plusieurs kW. Le seuil est placé au milieu de ce saut. Un seuil **par compteur** est nécessaire : les compteurs n'ont pas le même niveau de consommation. | cpt-b1-01 : 6 085 W<br>cpt-b1-02 : 3 451 W<br>cpt-b2-01 : 7 393 W |
 
-Exemple pour `cpt-b1-02` : maximum normal 2 548 W, puis trois mesures vers 8 800 W, soit un saut de 6 219 W ;
-le seuil est placé au milieu, à 5 658 W. Pour `cpt-b1-01` et `cpt-b2-01`, aucun saut net n'apparaît : le seuil vaut
-le maximum observé + 30 %.
+Exemple pour `cpt-b1-01` : maximum normal 4 208 W, puis trois mesures entre 7 963 et 8 093 W, soit un saut de
+3 755 W ; le seuil est placé au milieu, à 6 085 W. Pour `cpt-b1-02` et `cpt-b2-01`, aucun saut net n'apparaît : le
+seuil vaut le maximum observé + 30 %.
 
-> **Graine utilisée** : 42. La graine personnelle n'ayant pas été reçue avant le rendu, les valeurs ci-dessus
-> correspondent à cette graine. La démarche est automatique : avec une autre graine, il suffit de relancer
-> `./rejouer.sh --nouveau`, puis `scripts/analyse_seuils.py … --ecrire nodered/seuils.json` et
-> `docker compose restart nodered`.
+> **Graine utilisée** : 9473, attribuée par l'enseignante au groupe G9. Les valeurs ci-dessus viennent du jeu
+> généré le 15 décembre 2026. Le cycle jour / nuit dépend de l'heure de génération : un nouveau jeu donne des
+> seuils un peu différents, mais les mêmes anomalies. Pour recalculer : `scripts/analyse_seuils.py … --ecrire
+> nodered/seuils.json`, puis `docker compose restart nodered`.
 
 ### 4.4 Validation des messages
 
@@ -211,21 +211,22 @@ docker compose down -v && rm -rf .env certs mosquitto/config/passwd nodered/flow
 ./demarrer.sh && ./rejouer.sh --nouveau && scripts/verifier.sh && scripts/test_securite.sh
 ```
 
-**Résultats obtenus** (4 décembre 2026, Ubuntu 24.04 dans VMware, Docker 29.10, Compose v5.8, graine 42) :
+**Résultats obtenus** (15 décembre 2026, Ubuntu 24.04 dans VMware, Docker 29.10, Compose v5.8, graine 9473) :
 
 | Script | Résultat | Sortie complète |
 | --- | --- | --- |
 | `scripts/verifier.sh` | 7 OK, 0 KO | [docs/resultats_verifier.txt](docs/resultats_verifier.txt) |
 | `scripts/test_securite.sh` | 16 OK, 0 KO | [docs/resultats_test_securite.txt](docs/resultats_test_securite.txt) |
 
-Rejeu : 838 messages publiés en TLS ; en base : 287 (cpt-b1-01), 288 (cpt-b1-02) et 262 (cpt-b2-01) mesures.
+Rejeu : 842 messages publiés en TLS ; en base : 288 (cpt-b1-01), 287 (cpt-b1-02) et 266 (cpt-b2-01) mesures.
+La valeur 99 999 W n'est pas enregistrée comme mesure : elle déclenche une alerte.
 Alertes détectées, une par situation :
 
 | Type | Compteur | Message |
 | --- | --- | --- |
-| valeur impossible | cpt-b1-01 | −500 W (plage admise 0 à 50 000 W) |
-| dépassement | cpt-b1-02 | 8 849,1 W > seuil 5 658 W |
+| dépassement | cpt-b1-01 | 8 000,6 W > seuil 6 085 W |
 | silence | cpt-b2-01 | aucune mesure pendant 35 min (> 30 min), puis reprise |
+| valeur impossible | cpt-b1-02 | 99 999 W (plage admise 0 à 50 000 W) |
 
 L'alerte d'absence est émise 35 min après la dernière mesure : le seuil est strictement supérieur à 30 min et les
 mesures arrivent toutes les 5 min, donc la première mesure qui le dépasse est celle de +35 min.
